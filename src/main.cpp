@@ -38,6 +38,10 @@ Arduino_GFX *gfx = new Arduino_NV3041A(bus, GFX_NOT_DEFINED /* no reset pin */, 
 
 #if HAS_GT911_TOUCH
 TAMC_GT911 touch(TOUCH_SDA, TOUCH_SCL, TOUCH_INT, TOUCH_RST, LCD_WIDTH, LCD_HEIGHT);
+
+// The default 8 KB loop stack overflowed on the first real board (28 Nov 2026): building the screen model
+// keeps a LiveData and a Model on the stack, plus LVGL drawing underneath. 24 KB leaves plenty of room.
+SET_LOOP_TASK_STACK_SIZE(24 * 1024);
 #endif
 
 // ---------- Settings (from the phone setup page) ----------
@@ -308,6 +312,7 @@ void setup() {
   gfx->fillScreen(0x0000);
 
 #if HAS_GT911_TOUCH
+  Wire.setBufferSize(256);   // the GT911 library reads 185 bytes at once; Wire's default buffer is 128
   touch.begin();
   touch.setRotation(ROTATION_NORMAL);   // if taps land mirrored, try ROTATION_INVERTED
 #endif
