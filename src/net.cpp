@@ -9,6 +9,18 @@
 static char last_err[160] = "";
 const char *net_last_error() { return last_err; }
 
+// The one root certificate this URL's host needs (data/ca_hosts.txt). Parsing all ~30 roots for every
+// connection ran out of memory on the real board; one root is about 2 KB.
+static const char *root_for(const char *url) {
+  const char *h = strstr(url, "://");
+  h = h ? h + 3 : url;
+  size_t n = strcspn(h, "/:?");
+  for (const CaHost &c : CA_HOSTS)
+    if (strlen(c.host) == n && !strncmp(h, c.host, n)) return c.pem;
+  Serial.printf("[net] no root listed for %.*s, using them all\n", (int)n, h);
+  return CA_ROOTS_PEM;
+}
+
 int https_get(const char *url, const char *bearer, String &body) { return https_request(url, bearer, nullptr, body); }
 
 int https_request(const char *url, const char *bearer, const char *form, String &body, const char *header, const char *header_value) {
@@ -20,7 +32,7 @@ int https_request(const char *url, const char *bearer, const char *form, String 
     return -2;
   }
   WiFiClientSecure client;
-  client.setCACert(CA_ROOTS_PEM);
+  client.setCACert(root_for(url));
 
   HTTPClient http;
   http.setTimeout(30000);   // the EIA can take 12+ s for the lower-48 total (measured 13 Nov 2026)

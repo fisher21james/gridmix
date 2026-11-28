@@ -55,15 +55,18 @@ jobs:
 
       - name: Check the display's root certificates still verify the data APIs
         run: |
-          for host in api.openelectricity.org.au api.eia.gov api.carbonintensity.org.uk odre.opendatasoft.com emi.azure-api.net www.caiso.com www.ercot.com public-api.misoenergy.org portal.spp.org mis.nyiso.com www.iso-ne.com transmission.bpa.gov fisher21james.github.io; do
-            if echo | openssl s_client -connect $host:443 -servername $host -CAfile data/ca_roots.pem -verify_return_error 2>/dev/null | grep -q "Verify return code: 0 (ok)"; then
-              echo "$host: OK"
+          # each host must verify against the single root the board will load for it (data/ca_hosts.txt)
+          mkdir -p roots && awk '/^# /{name=substr($0,3)} /BEGIN CERT/{f="roots/" name ".pem"} f{print > f} /END CERT/{f=""}' data/ca_roots.pem
+          while read host rootname; do
+            [ -z "$host" ] && continue
+            if echo | openssl s_client -connect $host:443 -servername $host -CAfile "roots/$rootname.pem" -verify_return_error 2>/dev/null | grep -q "Verify return code: 0 (ok)"; then
+              echo "$host: OK ($rootname)"
             else
               # say which root it needs, so it can be added to the bundle
-              echo "::error::$host no longer verifies against data/ca_roots.pem; its chain ends at: $(echo | openssl s_client -connect $host:443 -servername $host -showcerts 2>/dev/null | grep -E '^ *[0-9]+ s:|i:' | tail -1)"
+              echo "::error::$host no longer verifies against $rootname (data/ca_hosts.txt); its chain ends at: $(echo | openssl s_client -connect $host:443 -servername $host -showcerts 2>/dev/null | grep -E '^ *[0-9]+ s:|i:' | tail -1)"
               bad=1
             fi
-          done
+          done < <(grep -v '^#' data/ca_hosts.txt)
           exit ${bad:-0}
 
       - name: Build firmware

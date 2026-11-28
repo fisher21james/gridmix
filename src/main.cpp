@@ -8,6 +8,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <time.h>
+#include <esp_heap_caps.h>
 #include <Arduino_GFX_Library.h>
 #include <lvgl.h>
 #include "improv_serial.h"
@@ -299,6 +300,8 @@ static void screen_tick(lv_timer_t *) {
 void setup() {
   Serial.begin(115200);
   Serial.printf("\nGrid Mix Display %s\n", FW_VERSION);
+  Serial.printf("[mem] PSRAM %u KB, internal RAM free %u KB\n", (unsigned)(ESP.getPsramSize() / 1024),
+                (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
   health_begin();
 
   settings_load(g_settings);
@@ -319,12 +322,17 @@ void setup() {
 
   lv_init();
   lv_tick_set_cb(tick_cb);
-  const size_t buf_px = LCD_WIDTH * 40;  // 40 lines per chunk
+  // 20 lines per chunk (2 x 19 KB of internal RAM). 40 lines left too little internal RAM for HTTPS (28 Nov 2026).
+  const size_t buf_px = LCD_WIDTH * 20;
   uint8_t *buf1 = (uint8_t *)heap_caps_malloc(buf_px * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   uint8_t *buf2 = (uint8_t *)heap_caps_malloc(buf_px * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   lv_display_t *disp = lv_display_create(LCD_WIDTH, LCD_HEIGHT);
   lv_display_set_flush_cb(disp, flush_cb);
   lv_display_set_buffers(disp, buf1, buf2, buf_px * 2, LV_DISPLAY_RENDER_MODE_PARTIAL);
+  Serial.printf("[mem] after display setup: internal RAM free %u KB (largest block %u KB), PSRAM free %u KB\n",
+                (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
+                (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
 
 #if HAS_GT911_TOUCH
   lv_indev_t *indev = lv_indev_create();

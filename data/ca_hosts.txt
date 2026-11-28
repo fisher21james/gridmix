@@ -1,0 +1,16 @@
+# Which root certificate (by its "# Name" line in ca_roots.pem) each data host chains to.
+# The board loads only that one root per connection: loading all of them ran out of memory on the
+# real board (28 Nov 2026). The build's certificate check verifies each host against its root here.
+api.openelectricity.org.au GTS_Root_R4
+api.eia.gov ISRG_Root_X1
+api.carbonintensity.org.uk Amazon_Root_CA_1
+odre.opendatasoft.com ISRG_Root_X1
+emi.azure-api.net DigiCert_Global_Root_G2
+www.caiso.com Sectigo_Public_Server_Authentication_Root_R46
+www.ercot.com GlobalSign_Root_CA_-_R3
+public-api.misoenergy.org DigiCert_Global_Root_G2
+portal.spp.org Amazon_Root_CA_1
+mis.nyiso.com GlobalSign_Root_R46
+www.iso-ne.com DigiCert_Global_Root_G2
+transmission.bpa.gov Amazon_Root_CA_1
+fisher21james.github.io ISRG_Root_X1
