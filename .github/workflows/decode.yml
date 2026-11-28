@@ -12,9 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+        with: { python-version: "3.11" }
+      - uses: actions/cache/restore@v4   # same toolchain as the release build
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
       - run: pip install -q platformio
       - run: pio run -e jc4827w543 > build.log 2>&1 || (tail -40 build.log; exit 1)
+      - run: grep -E "PLATFORM:|framework-arduinoespressif32" build.log | head -3
       - name: Decode
         env:
           BT: ${{ github.event.inputs.backtrace }}
