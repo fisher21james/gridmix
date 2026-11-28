@@ -1,0 +1,25 @@
+# Turns a crash backtrace from the board into function names and lines. Run by hand with the addresses.
+name: Decode crash backtrace
+on:
+  workflow_dispatch:
+    inputs:
+      backtrace:
+        description: "Backtrace line from the serial log"
+        required: true
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q platformio
+      - run: pio run -e jc4827w543 > build.log 2>&1 || (tail -40 build.log; exit 1)
+      - name: Decode
+        env:
+          BT: ${{ github.event.inputs.backtrace }}
+        run: |
+          A2L=$(ls ~/.platformio/packages/*/bin/xtensa-esp32s3-elf-addr2line | head -1)
+          ELF=.pio/build/jc4827w543/firmware.elf
+          sha256sum $ELF | cut -c1-9
+          for a in $(echo "$BT" | grep -oE '0x4[0-9a-f]{7}' ); do echo "== $a"; $A2L -pfiaC -e $ELF $a; done
