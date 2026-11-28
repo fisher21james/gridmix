@@ -125,10 +125,35 @@ static void draw_pylon(float x, float top, float base, float half_base, float ar
   }
 }
 
+// Appends an arc of circle (cx,cy,r) from angle a0 to a1, going the way that passes angle via.
+static void arc_to(Path &p, float cx, float cy, float r, float a0, float a1, float via, int steps) {
+  const float tau = 2 * (float)M_PI;
+  float sweep = fmodf(a1 - a0 + 2 * tau, tau);
+  if (fmodf(via - a0 + 2 * tau, tau) > sweep) sweep -= tau;
+  for (int i = 0; i <= steps; i++) {
+    const float t = a0 + sweep * i / steps;
+    p.line(cx + cosf(t) * r, cy + sinf(t) * r);
+  }
+}
+// The crescent moon: disc (cx,cy,r) minus the disc (sx,sy,sr). Drawn into the sky picture so it has no
+// flat-coloured "bite" showing against the gradient.
+static void draw_crescent(float cx, float cy, float r, float sx, float sy, float sr, uint32_t rgb) {
+  const float d = hypotf(sx - cx, sy - cy), ux = (sx - cx) / d, uy = (sy - cy) / d;
+  const float a = (r * r - sr * sr + d * d) / (2 * d), h = sqrtf(fmaxf(0, r * r - a * a));
+  const float px = cx + a * ux, py = cy + a * uy;
+  const float i1x = px - h * uy, i1y = py + h * ux, i2x = px + h * uy, i2y = py - h * ux;
+  const float away = atan2f(-uy, -ux);
+  Path p;
+  arc_to(p, cx, cy, r, atan2f(i1y - cy, i1x - cx), atan2f(i2y - cy, i2x - cx), away, 40);
+  arc_to(p, sx, sy, sr, atan2f(i2y - sy, i2x - sx), atan2f(i1y - sy, i1x - sx), away, 30);
+  art.fill(p, rgb);
+}
+
 static void draw_static_art() {
   const SkyColors &sky = SKIES[cur.sky];
   art.vgradient(sky.top, sky.bottom);   // the sky is part of the picture, dithered below (no banding)
   art.opa = 1;
+  if (cur.sky == SKY_NIGHT) draw_crescent(432, 30, 11, 438, 25, 10, 0xECE7D2);
   Path p;
 
   // transmission line (imports, Britain only). Drawn before the hill, so the pylons stand behind
@@ -747,9 +772,8 @@ void update(const Model &m) {
   for (auto *s : stars) lv_obj_set_style_bg_opa(s, m.sky == SKY_NIGHT ? LV_OPA_COVER : LV_OPA_40, 0);
   set_hidden(sun_disc, m.sky != SKY_DAY);
   for (auto &r : rays) set_hidden(r.obj, m.sky != SKY_DAY);
-  set_hidden(moon_disc, m.sky != SKY_NIGHT);
-  set_hidden(moon_shade, m.sky != SKY_NIGHT);
-  lv_obj_set_style_bg_color(moon_shade, hex(sky.top), 0);
+  set_hidden(moon_disc, true);    // the moon is drawn into the sky picture (draw_crescent)
+  set_hidden(moon_shade, true);
 
   // The artwork only changes with the sky and which sources are running, so skip the redraw otherwise
   static int art_key = -1;
@@ -781,7 +805,6 @@ void update(const Model &m) {
     for (int k = 0; k < 3; k++) if (best[k] > 0) moving[pick[k]] = true;
   }
   const float coal = moving[COAL] ? m.snap.share_pct(COAL) : 0, gas = moving[GAS] ? m.snap.share_pct(GAS) : 0;
-  const float wind = m.has_data ? m.snap.share_pct(WIND) : 0;
   const bool hydro = moving[HYDRO];
   set_hidden(smoke_box, coal <= 0);
   lv_obj_set_style_opa(smoke_box, (lv_opa_t)(255 * fminf(1, 0.35f + coal / 80)), 0);
@@ -808,7 +831,7 @@ void update(const Model &m) {
   for (auto *gl : glints) set_hidden(gl, !moving[SOLAR]);
   for (auto *sp : sparks) set_hidden(sp, !moving[IMPORTS]);
   rotors_on = moving[WIND];   // turbines that aren't in the top three stand still, still in full colour
-  const float base = wind > 0 ? fmaxf(0.9f, 5 - wind * 0.06f) : 4;
+  const float base = 4;   // one steady speed: faster spins looked choppy at the board's frame rate
   rotor_period[0] = base; rotor_period[1] = base * 1.15f; rotor_period[2] = base * 0.9f;
   for (int r = 0; r < 3; r++) {
     for (auto &b : blades[r]) lv_obj_set_style_opa(b.obj, (lv_opa_t)(255 * ghost(WIND)), 0);
