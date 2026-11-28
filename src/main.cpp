@@ -314,7 +314,7 @@ void setup() {
 #if HAS_GT911_TOUCH
   Wire.setBufferSize(256);   // the GT911 library reads 185 bytes at once; Wire's default buffer is 128
   touch.begin();
-  touch.setRotation(ROTATION_NORMAL);   // if taps land mirrored, try ROTATION_INVERTED
+  touch.setRotation(ROTATION_INVERTED);   // the JC4827W543 touch panel is mounted upside down relative to the screen (checked 28 Nov 2026)
 #endif
 
   lv_init();

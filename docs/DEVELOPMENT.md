@@ -53,7 +53,7 @@ Uses the community `pioarduino` platform (Arduino core 3.x), which the display l
 
 - [ ] Screen lights up and plays the sample scenes. If it stays black, check the pins in `board_config.h` and the backlight pin.
 - [ ] Colours match the simulator (`/sim/` on the Pages site). If red and blue are swapped, flip the colour order in the display setup.
-- [ ] Tapping the scene skips to the next sample. Tapping the region name opens the picker; tapping the bar switches fat/thin. If taps land in the wrong place, change `ROTATION_NORMAL` to `ROTATION_INVERTED` in `main.cpp`.
+- [ ] Tapping the scene skips to the next sample. Tapping the region name opens the picker; tapping the bar switches fat/thin. Taps were mirrored on the first board (28 Nov 2026): touch is now `ROTATION_INVERTED`.
 - [ ] Note the FPS in the corner (LVGL's monitor). Turbines should look smooth.
 - [ ] The installer's Wi-Fi step connects; the pill changes to "finish setup at gridmix.local".
 - [ ] Setup page saves a key and region; within a minute or two the real mix replaces the samples. Serial log shows `[fetch] mix -> 200`.
