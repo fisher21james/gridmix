@@ -2,11 +2,23 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include "generated/ca_roots.h"
+#include <time.h>
+#include <esp_heap_caps.h>
+
+// Why the last request failed, in words, for the setup page and the serial log
+static char last_err[160] = "";
+const char *net_last_error() { return last_err; }
 
 int https_get(const char *url, const char *bearer, String &body) { return https_request(url, bearer, nullptr, body); }
 
 int https_request(const char *url, const char *bearer, const char *form, String &body, const char *header, const char *header_value) {
   body = "";
+  last_err[0] = 0;
+  if (time(nullptr) < 1700000000) {   // certificates can't be checked until the clock is set from the internet
+    snprintf(last_err, sizeof last_err, "the display's clock isn't set yet (waiting for internet time)");
+    Serial.printf("[net] %s\n", last_err);
+    return -2;
+  }
   WiFiClientSecure client;
   client.setCACert(CA_ROOTS_PEM);
 
@@ -28,6 +40,14 @@ int https_request(const char *url, const char *bearer, const char *form, String 
     code = http.GET();
   }
   if (code > 0) body = http.getString();
+  else {
+    char tls[96] = "";
+    client.lastError(tls, sizeof tls);
+    snprintf(last_err, sizeof last_err, "%s%s%s (memory free: %u KB, largest block %u KB)", http.errorToString(code).c_str(),
+             tls[0] ? ": " : "", tls, (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+             (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
+    Serial.printf("[net] %s -> %d, %s\n", url, code, last_err);
+  }
   http.end();
   return code;
 }

@@ -113,7 +113,7 @@ static void handle_test_key() {
   String body;
   if (ea) {
     const int code = https_request(gridcore::NZ_RTD_URL, nullptr, nullptr, body, gridcore::NZ_KEY_HEADER, key);
-    if (code < 0) { send_message(200, false, "Couldn't reach the Electricity Authority. Check the display's internet connection."); return; }
+    if (code < 0) { send_message(200, false, (String("Couldn't reach the Electricity Authority: ") + net_last_error()).c_str()); return; }
     if (code == 401 || code == 403) { send_message(200, false, "The Electricity Authority didn't accept that key. Check it's the Primary key, and that your subscription has been approved."); return; }
     if (code != 200) { send_message(200, false, "The Electricity Authority gave an unexpected answer. Try again in a minute."); return; }
     send_message(200, true, "Key works.");
@@ -122,7 +122,7 @@ static void handle_test_key() {
   if (oe) {
     if (strncmp(key, "oe_", 3) != 0) { send_message(200, false, "That doesn't look like an Open Electricity key. They start with oe_."); return; }
     const int code = https_get("https://api.openelectricity.org.au/v4/me", key, body);
-    if (code < 0) { send_message(200, false, "Couldn't reach Open Electricity. Check the display's internet connection."); return; }
+    if (code < 0) { send_message(200, false, (String("Couldn't reach Open Electricity: ") + net_last_error()).c_str()); return; }
     if (code == 401 || code == 403) { send_message(200, false, "Open Electricity didn't accept that key. Check it was copied in full."); return; }
     if (code == 429) { send_message(200, false, "The key works, but today's credits are used up. They reset at 10:30am Adelaide time (midnight UTC)."); return; }
     JsonDocument r;
@@ -138,7 +138,7 @@ static void handle_test_key() {
     String url = "https://api.eia.gov/v2/electricity/rto/fuel-type-data/data/?frequency=hourly&data[0]=value&facets[respondent][]=US48&length=1&api_key=";
     url += url_encode(key);
     const int code = https_get(url.c_str(), nullptr, body);
-    if (code < 0) { send_message(200, false, "Couldn't reach the EIA. Check the display's internet connection."); return; }
+    if (code < 0) { send_message(200, false, (String("Couldn't reach the EIA: ") + net_last_error()).c_str()); return; }
     if (code == 200 && body.indexOf("\"response\"") >= 0) { send_message(200, true, "Key works."); return; }
     send_message(200, false, "The EIA didn't accept that key. Check it was copied in full from the email.");
   }

@@ -11,3 +11,5 @@ int https_request(const char *url, const char *bearer, const char *form, String 
 
 // Percent-encodes a value for use in a URL query string.
 String url_encode(const char *s);
+// Why the last request failed (TLS error, clock not set, memory), or "" if it didn't
+const char *net_last_error();
