@@ -41,8 +41,9 @@ Arduino_GFX *gfx = new Arduino_NV3041A(bus, GFX_NOT_DEFINED /* no reset pin */, 
 TAMC_GT911 touch(TOUCH_SDA, TOUCH_SCL, TOUCH_INT, TOUCH_RST, LCD_WIDTH, LCD_HEIGHT);
 
 // The default 8 KB loop stack overflowed on the first real board (28 Nov 2026): building the screen model
-// keeps a LiveData and a Model on the stack, plus LVGL drawing underneath. 24 KB leaves plenty of room.
-SET_LOOP_TASK_STACK_SIZE(24 * 1024);
+// keeps a LiveData and a Model on the stack, plus LVGL drawing underneath. 16 KB leaves room; more would
+// take internal RAM that HTTPS needs.
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #endif
 
 // ---------- Settings (from the phone setup page) ----------
@@ -322,13 +323,22 @@ void setup() {
 
   lv_init();
   lv_tick_set_cb(tick_cb);
-  // 20 lines per chunk (2 x 19 KB of internal RAM). 40 lines left too little internal RAM for HTTPS (28 Nov 2026).
-  const size_t buf_px = LCD_WIDTH * 20;
-  uint8_t *buf1 = (uint8_t *)heap_caps_malloc(buf_px * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  uint8_t *buf2 = (uint8_t *)heap_caps_malloc(buf_px * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  // Drawing buffers go in PSRAM: HTTPS needs ~45 KB of the chip's internal RAM in big blocks, and with the
+  // buffers in internal RAM the largest free block was only 30 KB on the real board (28 Nov 2026). The QSPI
+  // driver copies pixels into its own internal DMA buffer, so drawing from PSRAM works.
+  const size_t buf_px = LCD_WIDTH * 40;  // 40 lines per chunk
+  size_t buf_bytes = buf_px * 2;
+  uint8_t *buf1 = (uint8_t *)heap_caps_malloc(buf_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  uint8_t *buf2 = (uint8_t *)heap_caps_malloc(buf_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!buf1 || !buf2) {   // no PSRAM: fall back to small internal buffers
+    Serial.println("[mem] no PSRAM for the drawing buffers, using internal RAM");
+    buf_bytes = LCD_WIDTH * 10 * 2;
+    buf1 = (uint8_t *)heap_caps_malloc(buf_bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    buf2 = (uint8_t *)heap_caps_malloc(buf_bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  }
   lv_display_t *disp = lv_display_create(LCD_WIDTH, LCD_HEIGHT);
   lv_display_set_flush_cb(disp, flush_cb);
-  lv_display_set_buffers(disp, buf1, buf2, buf_px * 2, LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_set_buffers(disp, buf1, buf2, buf_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
   Serial.printf("[mem] after display setup: internal RAM free %u KB (largest block %u KB), PSRAM free %u KB\n",
                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
                 (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
