@@ -62,12 +62,18 @@ const lv_image_dsc_t *Raster::image_rgb565() {
   }
   // 4x4 Bayer matrix: each pixel rounds up or down by a slightly different amount, so a slow gradient
   // turns into a fine even pattern instead of visible steps
-  static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+  // Random-looking (hashed) dither rather than a repeating Bayer grid: a regular 4-pixel pattern beat
+  // against the panel's pixels and showed as diagonal ripples in the sky. Noise has no period to beat.
+  auto noise = [](int x, int y) {
+    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return ((h ^ (h >> 16)) & 0xFF) / 256.0f;
+  };
   for (int y = 0; y < h_; y++) {
     const uint8_t *px = buf_ + (size_t)y * w_ * 4;
     uint16_t *out = buf565_ + (size_t)y * w_;
     for (int x = 0; x < w_; x++, px += 4) {
-      const float t = (BAYER[y & 3][x & 3] + 0.5f) / 16.0f;
+      const float t = noise(x, y);
       int r = (int)(px[2] * 31 / 255.0f + t), g = (int)(px[1] * 63 / 255.0f + t), b = (int)(px[0] * 31 / 255.0f + t);
       if (r > 31) r = 31;
       if (g > 63) g = 63;
