@@ -105,6 +105,8 @@ Model demo_model(int i) {
   if (d.us) model_views(m, d.title, "My region \xC2\xB7 EIA", "United States", "Lower 48 states (EIA)", "Hourly", "Sample data", FRESH_OK);
   else model_views(m, d.title, "My region \xC2\xB7 state grid", "Australia", "East coast grid (NEM)", "Every 10 min", "Sample data", FRESH_OK);
   demo_history(m);
+  m.demo = true;
+  m.show_nuclear = d.us;   // the Australian samples: no nuclear plant on the hill
   return m;
 }
 

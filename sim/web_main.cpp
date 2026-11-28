@@ -257,6 +257,7 @@ EMSCRIPTEN_KEEPALIVE const char *gm_apply() {
   m.show_imports = ci.imports;
   m.show_geothermal = ci.geothermal;
   m.single_view = ci.single_view;
+  m.show_nuclear = !ci.no_nuclear;
   if (ci.single_view) m.view_country = false;
   char ago[48];
   snprintf(ago, sizeof ago, "%s", T("Waiting for data"));

@@ -56,7 +56,7 @@ static lv_obj_t *hdr_left, *lbl_region, *lbl_clock, *clock_dot, *chev;
 static lv_point_precise_t chev_pts[3] = {{0, 0}, {4, 4}, {8, 0}};
 static lv_obj_t *rate_row, *lbl_your, *lbl_rate, *lbl_unit, *pill_period, *lbl_noplan;
 // scene
-static lv_obj_t *scene, *static_img, *lbl_pct, *lbl_pct_sub, *lbl_lowc, *pill_advice;
+static lv_obj_t *scene, *static_img, *lbl_pct, *lbl_pct_sub, *lbl_lowc, *lbl_demo, *pill_advice;
 static Raster art;
 static lv_obj_t *stars[8], *sun_disc, *moon_disc, *moon_shade;
 static Spoke rays[8];
@@ -127,7 +127,7 @@ static void draw_pylon(float x, float top, float base, float half_base, float ar
 
 static void draw_static_art() {
   const SkyColors &sky = SKIES[cur.sky];
-  art.clear();
+  art.vgradient(sky.top, sky.bottom);   // the sky is part of the picture, dithered below (no banding)
   art.opa = 1;
   Path p;
 
@@ -185,8 +185,8 @@ static void draw_static_art() {
     for (int y = 100; y < 128; y += 4) art.rect(362, y, 15, 1, 0xAEBAC4);   // louvres
     art.rect(363, 88, 6, 6, 0xAEBAC4);      // fan stacks
     art.rect(371, 88, 6, 6, 0xAEBAC4);
-  } else {
-    // nuclear cooling tower (green stripe)
+  } else if (cur.show_nuclear) {
+    // nuclear cooling tower (green stripe); not drawn where the country has no nuclear (Australia)
     art.opa = ghost(NUCLEAR);
     p.move(336, 130).quad(348, 106, 344, 86).line(370, 86).quad(366, 106, 378, 130);
     art.fill(p, 0xD9E1E7);
@@ -247,8 +247,10 @@ static void draw_static_art() {
   }
   art.opa = 1;
 
-  lv_image_cache_drop(art.image());
-  lv_image_set_src(static_img, art.image());
+  const lv_image_dsc_t *img = art.image_rgb565();
+  if (!img) img = art.image();
+  lv_image_cache_drop(img);
+  lv_image_set_src(static_img, img);
   lv_obj_invalidate(static_img);
 }
 
@@ -433,6 +435,7 @@ static void build_scene() {
   art.init(480, 160);
   static_img = lv_image_create(scene);
   lv_obj_set_pos(static_img, 0, 0);
+  lv_obj_move_to_index(static_img, 0);   // the picture (sky included) sits behind the stars, sun and moon
 
   // coal smoke and nuclear vapour
   smoke_box = box(scene, 0, 0, 480, 160, 0, LV_OPA_TRANSP);
@@ -534,6 +537,13 @@ static void build_scene() {
   // Where the grid has nuclear: renewables + nuclear, so a nuclear-heavy grid gets credit for being low-carbon
   lbl_lowc = label(scene, &gm_inter_11, 0x1E3346);
   lv_obj_set_pos(lbl_lowc, 15, 61);
+  // Sample scenes (no key yet): a bright tag beside the big number, so nobody mistakes them for live data
+  lbl_demo = label_tr(scene, &gm_inter_11, 0x2A1E00, "SAMPLE \xC2\xB7 NOT LIVE");
+  lv_obj_set_style_bg_color(lbl_demo, hex(0xFFD166), 0);
+  lv_obj_set_style_bg_opa(lbl_demo, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(lbl_demo, 4, 0);
+  lv_obj_set_style_pad_hor(lbl_demo, 5, 0);
+  lv_obj_set_style_pad_ver(lbl_demo, 2, 0);
   pill_advice = pill(scene, &gm_inter_11);
   lv_obj_set_style_radius(pill_advice, 10, 0);
   lv_obj_set_style_pad_hor(pill_advice, 9, 0);
@@ -743,14 +753,36 @@ void update(const Model &m) {
 
   // The artwork only changes with the sky and which sources are running, so skip the redraw otherwise
   static int art_key = -1;
-  int key = m.sky * 4 + m.show_imports * 2 + m.show_geothermal;
+  int key = m.sky * 8 + m.show_imports * 4 + m.show_geothermal * 2 + m.show_nuclear;
   for (int i = 0; i < SOURCE_COUNT; i++) key = key * 2 + (m.has_data && m.snap.mw[i] > 0);
   if (key != art_key) { art_key = key; draw_static_art(); }
 
-  // moving parts follow the mix
-  const float coal = m.has_data ? m.snap.share_pct(COAL) : 0, gas = m.has_data ? m.snap.share_pct(GAS) : 0;
+  // Moving parts follow the mix, but only the three biggest producers move: every animation makes the
+  // screen redraw part of the picture each frame, and with eight running (the whole NEM) it fell to 7 fps
+  // on the real board. The rest keep their full colour, standing still; plants that are off stay faded.
+  const Source vap_src = m.show_geothermal ? GEOTHERMAL : NUCLEAR;
+  const Source movers[] = {WIND, COAL, GAS, vap_src, HYDRO, BATTERY, SOLAR, IMPORTS};
+  bool moving[SOURCE_COUNT] = {false};
+  if (m.has_data) {
+    float best[3] = {0, 0, 0};
+    Source pick[3] = {OTHER, OTHER, OTHER};
+    for (Source s : movers) {
+      float v = m.snap.mw[s] + (s == BATTERY ? m.snap.battery_charging : 0);
+      if (s == SOLAR && m.sky == SKY_NIGHT) v = 0;
+      if (s == IMPORTS && !m.show_imports) v = 0;
+      for (int k = 0; k < 3; k++)
+        if (v > best[k]) {
+          for (int j = 2; j > k; j--) { best[j] = best[j - 1]; pick[j] = pick[j - 1]; }
+          best[k] = v;
+          pick[k] = s;
+          break;
+        }
+    }
+    for (int k = 0; k < 3; k++) if (best[k] > 0) moving[pick[k]] = true;
+  }
+  const float coal = moving[COAL] ? m.snap.share_pct(COAL) : 0, gas = moving[GAS] ? m.snap.share_pct(GAS) : 0;
   const float wind = m.has_data ? m.snap.share_pct(WIND) : 0;
-  const bool hydro = m.has_data && m.snap.mw[HYDRO] > 0;
+  const bool hydro = moving[HYDRO];
   set_hidden(smoke_box, coal <= 0);
   lv_obj_set_style_opa(smoke_box, (lv_opa_t)(255 * fminf(1, 0.35f + coal / 80)), 0);
   for (auto *p : puffs) lv_obj_set_style_bg_color(p, hex(sky.smoke), 0);
@@ -759,22 +791,23 @@ void update(const Model &m) {
     if (m.show_geothermal) vap_cfg[i] = {i == 1 ? 374.0f : 366.0f, 85, 5, -5, -34, 2.0f, (float)(i * 333)};
     else vap_cfg[i] = {357, 80, 7, -6, -40, 2.1f, (float)(i * 333)};
   }
-  set_hidden(vap_box, !(m.has_data && m.snap.mw[m.show_geothermal ? GEOTHERMAL : NUCLEAR] > 0));
+  set_hidden(vap_box, !moving[vap_src]);
   set_hidden(flame_img, gas <= 0);
   lv_obj_set_style_opa(flame_img, (lv_opa_t)(255 * fminf(1, 0.55f + gas / 60)), 0);
   set_hidden(water_box, !hydro);
   for (auto *f : foams) set_hidden(f, !hydro);
   const bool batt_active = m.has_data && (m.snap.mw[BATTERY] > 0 || m.snap.battery_charging > 0);
+  const bool batt_moving = moving[BATTERY];
   for (int i = 0; i < 3; i++) {
     const int lit = !m.has_data ? 0 : m.snap.battery_charging > m.snap.mw[BATTERY] ? 2 : m.snap.mw[BATTERY] > 0 ? 3 : 0;
     lv_obj_set_style_bg_color(cells[i], hex(i < lit ? 0x9B7BEA : 0x3A3350), 0);
     lv_obj_set_style_opa(cells[i], batt_active ? LV_OPA_COVER : (lv_opa_t)(255 * ghost(BATTERY)), 0);
-    if (!batt_active) lv_anim_delete(cells[i], pulse_exec);
+    if (!batt_moving) lv_anim_delete(cells[i], pulse_exec);
     else if (!lv_anim_get(cells[i], pulse_exec)) anim(cells[i], pulse_exec, 1600);
   }
-  for (auto *gl : glints) set_hidden(gl, !(m.has_data && m.snap.mw[SOLAR] > 0 && m.sky != SKY_NIGHT));
-  for (auto *sp : sparks) set_hidden(sp, !(m.show_imports && m.has_data && m.snap.mw[IMPORTS] > 0));
-  rotors_on = wind > 0;
+  for (auto *gl : glints) set_hidden(gl, !moving[SOLAR]);
+  for (auto *sp : sparks) set_hidden(sp, !moving[IMPORTS]);
+  rotors_on = moving[WIND];   // turbines that aren't in the top three stand still, still in full colour
   const float base = wind > 0 ? fmaxf(0.9f, 5 - wind * 0.06f) : 4;
   rotor_period[0] = base; rotor_period[1] = base * 1.15f; rotor_period[2] = base * 0.9f;
   for (int r = 0; r < 3; r++) {
@@ -790,6 +823,11 @@ void update(const Model &m) {
   lv_obj_set_style_text_color(lbl_pct, hex(sky.text), 0);
   lv_obj_set_style_text_color(lbl_pct_sub, hex(sky.sub), 0);
   set_hidden(lbl_lowc, !(m.has_data && m.snap.has_nuclear()));
+  set_hidden(lbl_demo, !m.demo);
+  if (m.demo) {
+    lv_obj_update_layout(lbl_pct);
+    lv_obj_align_to(lbl_demo, lbl_pct, LV_ALIGN_OUT_RIGHT_MID, 8, 2);
+  }
   if (m.has_data && m.snap.has_nuclear()) {
     lv_label_set_text_fmt(lbl_lowc, T("%d%% low-carbon"), (int)lroundf(m.snap.low_carbon_pct()));
     lv_obj_set_style_text_color(lbl_lowc, hex(sky.sub), 0);

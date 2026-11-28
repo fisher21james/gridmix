@@ -28,7 +28,7 @@ static const RegionInfo REGIONS[] = {
 };
 
 const CountryInfo &country_info(const char *country) {
-  static const CountryInfo AU = {"Australia", "Australia (NEM)", "East coast grid (NEM)", "state grid", "Every 10 min", false, '$', "en", false};
+  static const CountryInfo AU = {"Australia", "Australia (NEM)", "East coast grid (NEM)", "state grid", "Every 10 min", false, '$', "en", false, false, false, true};
   static const CountryInfo US = {"United States", "United States", "", "grid operator", "Every 5 min", false, '$', "en", true, false, true};
   static const CountryInfo GB = {"Great Britain", "Great Britain", "England, Scotland & Wales", "local area", "Every 30 min", true, 'L', "en", true};
   static const CountryInfo FR = {"France", "France", "Whole country", "national grid", "Every 15 min", false, 'E', "fr", true, false, true};

@@ -35,14 +35,22 @@ class Raster {
   void rect(float x, float y, float w, float h, uint32_t rgb, float a = 1.0f, float radius = 0);
   void rect_outline(float x, float y, float w, float h, float width, uint32_t rgb, float radius = 0);
   void ellipse(float cx, float cy, float rx, float ry, uint32_t rgb, float a = 1.0f);
+  // Fills the whole image with an opaque top-to-bottom gradient (the sky)
+  void vgradient(uint32_t top, uint32_t bottom);
 
   const lv_image_dsc_t *image() const { return &dsc_; }
+  // The finished picture as RGB565 with ordered dithering: no colour banding in gradients on a 16-bit
+  // screen, and half the memory to read on every redraw (much faster than blending ARGB8888 from PSRAM).
+  // Only for an opaque image (after vgradient). Returns nullptr if the memory isn't there.
+  const lv_image_dsc_t *image_rgb565();
 
  private:
   void blend(int x, int y, uint32_t rgb, float a);
   int w_ = 0, h_ = 0;
   uint8_t *buf_ = nullptr;   // B,G,R,A per pixel (LVGL ARGB8888, little-endian)
   lv_image_dsc_t dsc_;
+  uint16_t *buf565_ = nullptr;
+  lv_image_dsc_t dsc565_;
 };
 
 }  // namespace gridui

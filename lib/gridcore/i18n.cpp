@@ -23,6 +23,7 @@ static const Pair FR[] = {
   {"Your rate", "Votre tarif"},
   {"Add your power plan at gridmix.local", "Ajoutez votre tarif sur gridmix.local"},
   {"renewable right now", "renouvelable"},
+  {"SAMPLE \xC2\xB7 NOT LIVE", "EXEMPLE \xC2\xB7 PAS EN DIRECT"},
   {"Details \xE2\x80\xBA", "D\xC3\xA9tails \xE2\x80\xBA"},
   {"Show the grid for", "Afficher le r\xC3\xA9seau"},
   {"My region \xC2\xB7 %s", "Ma r\xC3\xA9gion \xC2\xB7 %s"},

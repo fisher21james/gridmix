@@ -194,6 +194,7 @@ static gridui::Model build_model() {
   m.show_imports = ci.imports;
   m.show_geothermal = ci.geothermal;
   m.single_view = ci.single_view;
+  m.show_nuclear = !ci.no_nuclear;
   if (ci.single_view) m.view_country = false;
 
   char local_sub[56], ago[48];

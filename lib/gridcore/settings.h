@@ -51,6 +51,7 @@ struct CountryInfo {
   bool imports;                // grid buys power from abroad (draw the transmission line); never in Australia
   bool geothermal;             // draw a geothermal station where the nuclear plant would be (New Zealand)
   bool single_view;            // no "whole country" view (France: one national feed; US: no live national figure)
+  bool no_nuclear;             // the country has no nuclear power: don't draw the plant at all (Australia)
 };
 const CountryInfo &country_info(const char *country);
 

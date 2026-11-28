@@ -52,6 +52,8 @@ struct Model {
   bool show_imports = false;   // Britain: draw the transmission line bringing power in from abroad
   bool show_geothermal = false;   // New Zealand: geothermal station in place of the nuclear plant
   bool single_view = false;       // no whole-country view to switch to: no chevron, header tap does nothing
+  bool show_nuclear = true;       // draw the nuclear plant (faded when off); false where there is none (Australia)
+  bool demo = false;              // a sample scene (no key yet): shows a "SAMPLE · NOT LIVE" tag
 
   // Detail screen: renewable %, oldest first, last point = now. NAN = no data for that half hour.
   float history[HISTORY_POINTS];

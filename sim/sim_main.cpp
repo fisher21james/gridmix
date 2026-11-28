@@ -286,6 +286,10 @@ int main(int argc, char **argv) {
     const bool france = sc.name.find("-fr-") != std::string::npos;
     set_currency(sc.name.find("-uk-") != std::string::npos ? 'L' : france ? 'E' : '$');
     set_language(france && sc.name.compare(sc.name.size() - 3, 3, "-fr") == 0 ? LANG_FR : LANG_EN);
+    // Australian scenes: no nuclear plant (as the board does for Australia)
+    bool abroad = false;
+    for (const char *c : {"-uk-", "-fr-", "-us-", "-nz-"}) abroad = abroad || sc.name.find(c) != std::string::npos;
+    if (!abroad) sc.model.show_nuclear = false;
     update(sc.model);
     run(1500);
     if (sc.action == 1) tap(60, 20);

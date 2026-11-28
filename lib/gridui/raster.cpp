@@ -34,6 +34,50 @@ bool Raster::init(int w, int h) {
   return true;
 }
 
+void Raster::vgradient(uint32_t top, uint32_t bottom) {
+  if (!buf_) return;
+  for (int y = 0; y < h_; y++) {
+    const float t = h_ > 1 ? (float)y / (h_ - 1) : 0;
+    const uint8_t r = (uint8_t)(((top >> 16) & 255) * (1 - t) + ((bottom >> 16) & 255) * t + 0.5f);
+    const uint8_t g = (uint8_t)(((top >> 8) & 255) * (1 - t) + ((bottom >> 8) & 255) * t + 0.5f);
+    const uint8_t b = (uint8_t)((top & 255) * (1 - t) + (bottom & 255) * t + 0.5f);
+    uint8_t *px = buf_ + (size_t)y * w_ * 4;
+    for (int x = 0; x < w_; x++, px += 4) { px[0] = b; px[1] = g; px[2] = r; px[3] = 255; }
+  }
+}
+
+const lv_image_dsc_t *Raster::image_rgb565() {
+  if (!buf_) return nullptr;
+  if (!buf565_) {
+    buf565_ = (uint16_t *)malloc((size_t)w_ * h_ * 2);
+    if (!buf565_) return nullptr;
+    memset(&dsc565_, 0, sizeof dsc565_);
+    dsc565_.header.magic = LV_IMAGE_HEADER_MAGIC;
+    dsc565_.header.cf = LV_COLOR_FORMAT_RGB565;
+    dsc565_.header.w = w_;
+    dsc565_.header.h = h_;
+    dsc565_.header.stride = w_ * 2;
+    dsc565_.data_size = (uint32_t)w_ * h_ * 2;
+    dsc565_.data = (const uint8_t *)buf565_;
+  }
+  // 4x4 Bayer matrix: each pixel rounds up or down by a slightly different amount, so a slow gradient
+  // turns into a fine even pattern instead of visible steps
+  static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+  for (int y = 0; y < h_; y++) {
+    const uint8_t *px = buf_ + (size_t)y * w_ * 4;
+    uint16_t *out = buf565_ + (size_t)y * w_;
+    for (int x = 0; x < w_; x++, px += 4) {
+      const float t = (BAYER[y & 3][x & 3] + 0.5f) / 16.0f;
+      int r = (int)(px[2] * 31 / 255.0f + t), g = (int)(px[1] * 63 / 255.0f + t), b = (int)(px[0] * 31 / 255.0f + t);
+      if (r > 31) r = 31;
+      if (g > 63) g = 63;
+      if (b > 31) b = 31;
+      out[x] = (uint16_t)((r << 11) | (g << 5) | b);
+    }
+  }
+  return &dsc565_;
+}
+
 void Raster::clear() {
   if (buf_) memset(buf_, 0, (size_t)w_ * h_ * 4);
 }
